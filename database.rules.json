@@ -1,0 +1,32 @@
+{
+  "rules": {
+    "users": {
+      "$uid": {
+        ".read": "$uid === auth.uid",
+        ".write": "$uid === auth.uid",
+        ".validate": "newData.hasChildren(['displayName', 'email', 'createdAt'])"
+      }
+    },
+    "generations": {
+      "$uid": {
+        ".read": "$uid === auth.uid",
+        ".write": "$uid === auth.uid",
+        "$generationId": {
+          ".validate": "newData.hasChildren(['prompt', 'createdAt', 'status']) && newData.child('status').isString()"
+        }
+      }
+    },
+    "userSettings": {
+      "$uid": {
+        ".read": "$uid === auth.uid",
+        ".write": "$uid === auth.uid"
+      }
+    },
+    "generationRequests": {
+      "$requestId": {
+        ".read": "auth != null && data.child('userId').val() === auth.uid",
+        ".write": "auth != null && (!data.exists() && newData.child('userId').val() === auth.uid)"
+      }
+    }
+  }
+}

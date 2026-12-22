@@ -1,0 +1,205 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private authenticated creator profile document for EPICOGEN.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "channelName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "displayName", "email", "photoURL", "createdAt", "updatedAt"]
+    },
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Private studio generation preferences per user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "defaultAspectRatio": {
+          "type": "string",
+          "enum": ["16:9", "4:3", "1:1"]
+        },
+        "defaultRenderStyle": {
+          "type": "string",
+          "enum": ["cinematic-3d", "ray-traced", "dramatic-pvp", "atmospheric-survival", "megabuild-aerial"]
+        },
+        "defaultResolution": {
+          "type": "string",
+          "enum": ["1K", "2K"]
+        },
+        "preferredFormat": {
+          "type": "string",
+          "enum": ["png", "jpeg", "webp"]
+        },
+        "includeTextPrompt": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "defaultAspectRatio", "defaultRenderStyle", "defaultResolution", "preferredFormat", "includeTextPrompt", "updatedAt"]
+    },
+    "GenerationRecord": {
+      "title": "GenerationRecord",
+      "description": "A Minecraft thumbnail prompt/generation history entry owned by a user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "generationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "concept": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 600
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 4000
+        },
+        "answersSummary": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "style": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "aspectRatio": {
+          "type": "string",
+          "enum": ["16:9", "4:3", "1:1"]
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "storagePath": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "mimeType": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "status": {
+          "type": "string",
+          "enum": ["prompt_ready", "completed", "failed", "pending"]
+        },
+        "errorMessage": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "referenceCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "generationId", "concept", "prompt", "answersSummary", "style", "aspectRatio", "imageUrl", "storagePath", "mimeType", "status", "errorMessage", "referenceCount", "createdAt", "updatedAt"]
+    },
+    "GenerationRequestLog": {
+      "title": "GenerationRequestLog",
+      "description": "Audit log record of an authenticated generation attempt.",
+      "type": "object",
+      "properties": {
+        "requestId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["queued", "completed", "failed", "requires_billing"]
+        },
+        "model": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["requestId", "userId", "status", "model", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profile isolated to the owning userId."
+    },
+    "/userSettings/{userId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "Private user generation preferences isolated to the owning userId."
+    },
+    "/generations/{userId}/items/{generationId}": {
+      "schema": { "$ref": "#/entities/GenerationRecord" },
+      "description": "Subcollection of Minecraft thumbnail generation records strictly scoped to userId."
+    },
+    "/generationRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/GenerationRequestLog" },
+      "description": "Authenticated request metadata records scoped to request.auth.uid."
+    }
+  }
+}

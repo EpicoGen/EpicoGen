@@ -1,0 +1,173 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['userId', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'displayName', 'email', 'photoURL', 'channelName', 'createdAt', 'updatedAt'])
+        && data.userId is string && isValidId(data.userId) && data.userId == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.photoURL is string && data.photoURL.size() <= 500
+        && (!('channelName' in data) || (data.channelName is string && data.channelName.size() <= 80))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserSettings(data) {
+      return data.keys().hasAll(['userId', 'defaultAspectRatio', 'defaultRenderStyle', 'defaultResolution', 'preferredFormat', 'includeTextPrompt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'defaultAspectRatio', 'defaultRenderStyle', 'defaultResolution', 'preferredFormat', 'includeTextPrompt', 'updatedAt'])
+        && data.userId is string && isValidId(data.userId) && data.userId == request.auth.uid
+        && data.defaultAspectRatio in ['16:9', '4:3', '1:1']
+        && data.defaultRenderStyle in ['cinematic-3d', 'ray-traced', 'dramatic-pvp', 'atmospheric-survival', 'megabuild-aerial']
+        && data.defaultResolution in ['1K', '2K']
+        && data.preferredFormat in ['png', 'jpeg', 'webp']
+        && data.includeTextPrompt is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGeneration(data) {
+      return data.keys().hasAll([
+          'userId', 'generationId', 'concept', 'prompt', 'answersSummary',
+          'style', 'aspectRatio', 'imageUrl', 'storagePath', 'mimeType',
+          'status', 'errorMessage', 'referenceCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'generationId', 'concept', 'prompt', 'answersSummary',
+          'style', 'aspectRatio', 'imageUrl', 'storagePath', 'mimeType',
+          'status', 'errorMessage', 'referenceCount', 'createdAt', 'updatedAt'
+        ])
+        && data.userId is string && isValidId(data.userId) && data.userId == request.auth.uid
+        && data.generationId is string && isValidId(data.generationId)
+        && data.concept is string && data.concept.size() >= 3 && data.concept.size() <= 600
+        && data.prompt is string && data.prompt.size() >= 10 && data.prompt.size() <= 4000
+        && data.answersSummary is string && data.answersSummary.size() <= 2000
+        && data.style is string && data.style.size() <= 64
+        && data.aspectRatio in ['16:9', '4:3', '1:1']
+        && data.imageUrl is string && data.imageUrl.size() <= 1000
+        && (data.imageUrl == '' || data.imageUrl.matches('^https://.*'))
+        && data.storagePath is string && data.storagePath.size() <= 300
+        && data.mimeType is string && data.mimeType.size() <= 40
+        && data.status in ['prompt_ready', 'completed', 'failed', 'pending']
+        && data.errorMessage is string && data.errorMessage.size() <= 500
+        && data.referenceCount is int && data.referenceCount >= 0 && data.referenceCount <= 4
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGenerationRequest(data) {
+      return data.keys().hasAll(['requestId', 'userId', 'status', 'model', 'createdAt'])
+        && data.keys().hasOnly(['requestId', 'userId', 'status', 'model', 'createdAt'])
+        && data.requestId is string && isValidId(data.requestId)
+        && data.userId is string && isValidId(data.userId) && data.userId == request.auth.uid
+        && data.status in ['queued', 'completed', 'failed', 'requires_billing']
+        && data.model is string && data.model.size() <= 80
+        && data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'channelName', 'updatedAt']);
+      allow delete: if false;
+      allow list: if false;
+    }
+
+    match /userSettings/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserSettings(incoming())
+        && incoming().userId == existing().userId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'defaultAspectRatio', 'defaultRenderStyle', 'defaultResolution',
+          'preferredFormat', 'includeTextPrompt', 'updatedAt'
+        ]);
+      allow delete: if false;
+      allow list: if false;
+    }
+
+    match /generations/{userId}/items/{generationId} {
+      allow get: if isSignedIn() && isValidId(userId) && isValidId(generationId) && isOwner(userId);
+      allow list: if isSignedIn() && isOwner(userId) && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && isValidId(generationId)
+        && isOwner(userId)
+        && isValidGeneration(incoming())
+        && incoming().generationId == generationId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && isValidId(generationId)
+        && isOwner(userId)
+        && isValidGeneration(incoming())
+        && incoming().userId == existing().userId
+        && incoming().generationId == existing().generationId
+        && incoming().createdAt == existing().createdAt
+        && existing().status != 'completed'
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'prompt', 'answersSummary', 'style', 'imageUrl', 'storagePath',
+          'mimeType', 'status', 'errorMessage', 'referenceCount', 'updatedAt'
+        ]);
+      allow delete: if isSignedIn() && isValidId(userId) && isValidId(generationId) && isOwner(userId);
+    }
+
+    match /generationRequests/{requestId} {
+      allow get: if isSignedIn() && isValidId(requestId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(requestId)
+        && isValidGenerationRequest(incoming())
+        && incoming().requestId == requestId
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}

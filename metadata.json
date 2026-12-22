@@ -1,0 +1,6 @@
+{
+  "name": "EPICOGEN",
+  "description": "Create Beyond Imagination. An AI-powered Minecraft YouTube thumbnail creation studio powered by EPICO and developed by EpicoPlaysYT.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
